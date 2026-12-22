@@ -2,7 +2,7 @@
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Presença no Congresso</title>
-<meta name="claude:search" content="Painel de presença e faltas de deputados federais e senadores do Brasil. A pessoa escolhe a casa, o período, o partido e o estado, vê quantas vezes cada parlamentar compareceu ou faltou e abre o detalhe com as datas e os motivos. Faixa verde para a Câmara e azul para o Senado, com barras e tabela.">
+<meta name="claude:search" content="Painel de presença e faltas de deputados federais e senadores do Brasil. A pessoa escolhe a casa, o período, o partido e o estado, vê quantas vezes cada parlamentar compareceu ou faltou e abre o detalhe com as datas e os motivos. Também compara partidos e estados pela taxa de presença. Faixa verde para a Câmara e azul para o Senado, com barras e tabela.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#121614);--ink:light-dark(#17201c,#eef2ef);--mut:light-dark(#55615b,#a5b0aa);--lin:light-dark(#d9dfdb,#333b37);--sup:light-dark(#f3f6f4,#1b211e);
@@ -42,9 +42,9 @@ td .nome{border:0;background:none;padding:0;text-align:left;text-decoration:unde
 dialog{width:min(720px,94vw);max-height:90vh;border:1px solid var(--lin);border-radius:10px;background:var(--bg);color:var(--ink);padding:22px;overflow:auto}dialog::backdrop{background:#000a}
 .dias{display:flex;flex-wrap:wrap;gap:3px;margin:12px 0 18px}.dias i{width:14px;height:14px;border-radius:3px}
 .met{background:var(--sup)}
-.cel{display:none}
+.ver{display:flex;gap:8px;margin-bottom:16px}.ver [aria-pressed=true]{background:var(--casa);color:#fff}.cel{display:none}
 @media(max-width:700px){
-.w{padding-block:16px;width:100%}.peq{font-weight:400}#abrirf{width:100%}main{display:flex;flex-direction:column}.sf{order:0}.sl{order:1}.sg{order:2}.met{order:3}
+.ver button{flex:auto;padding-inline:6px;font-size:15px}.w{padding-block:16px;width:100%}.peq{font-weight:400}#abrirf{width:100%}main{display:flex;flex-direction:column}.sf{order:0}.sl{order:1}.sg{order:2}.met{order:3}
 h1{font-size:28px;margin:14px 0 6px}.abas{flex-wrap:nowrap}.abas button{flex:1;padding-inline:6px}
 .num{grid-template-columns:1fr 1fr;gap:10px 16px;margin-top:12px;font-size:14px}.num b{font-size:25px}
 .fil{grid-template-columns:1fr 1fr}.fil .bu{grid-column:1/-1;order:-1}.fil .cel{display:grid}.fil .ex{display:none}.fil.ab .ex{display:grid}
@@ -69,14 +69,14 @@ dialog .linha{position:sticky;top:-16px;background:var(--bg);flex-wrap:nowrap;pa
 <label class="bu">Nome<input type="search" id="busca" placeholder="Buscar parlamentar"></label><label class="cel">Ordenar por<select id="ordem"></select></label><div class="cel"><button id="abrirf" aria-expanded="false">Mais filtros</button></div></div>
 <div class="pre" id="pre"></div></section>
 <section class="w sg"><h2>Presença mês a mês</h2><div class="leg" id="leg"></div><div class="graf" id="graf"></div><div class="eixo" id="eixo"></div></section>
-<section class="w sl"><div class="linha"><h2 id="cont"></h2><button id="copiar">Copiar para planilha</button></div>
-<div class="scroll"><table class="stack"><thead><tr id="cab"></tr></thead><tbody id="lista"></tbody></table></div>
+<section class="w sl"><div class="ver" id="ver" role="group" aria-label="Comparar"></div><div class="linha"><h2 id="cont"></h2><button id="copiar">Copiar para planilha</button></div>
+<p class="peq" id="nota"></p><div class="scroll"><table class="stack"><thead><tr id="cab"></tr></thead><tbody id="lista"></tbody></table></div>
 <p style="margin-top:14px"><button id="mais">Mostrar mais</button></p></section>
 <section class="met"><div class="w"><h2>Como a conta é feita</h2>
 <p><b>Câmara:</b> é a frequência diária em plenário publicada pela própria Câmara, com o motivo da ausência quando informado. Em alguns dias ela registra presença mesmo com ausência na sessão, marcada como “Presença (~)”; o painel segue essa classificação oficial.</p>
 <p><b>Senado:</b> é calculada pelas votações nominais do plenário. Quem participou de pelo menos uma votação no dia conta como presente. Dias sem votação nominal não entram, então o número não é comparável diretamente com o da Câmara.</p>
 <p><b>Falta justificada</b> inclui licença, missão oficial e atividade parlamentar. <b>Falta sem justificativa</b> é a ausência sem motivo registrado, que ainda pode ser justificada depois.</p>
-<p>Só contam os dias em que a pessoa constava na lista da casa. Comissões não entram. Registros que a fonte publica sem classificação clara (“dispositivo não citado”, por exemplo) ficam fora da conta. O partido é o do registro mais recente.</p>
+<p>Só contam os dias em que a pessoa constava na lista da casa. Comissões não entram. Registros que a fonte publica sem classificação clara (“dispositivo não citado”, por exemplo) ficam fora da conta. </p><p><b>Partidos:</b> cada dia conta para o partido em que a pessoa estava naquele dia. A comparação usa a taxa de presença, porque partidos maiores somam mais faltas só por terem mais gente. Em partidos muito pequenos, uma única pessoa muda bastante a taxa.</p>
 <p class="peq" id="fonte"></p></div></section></main>
 <dialog id="det" aria-labelledby="dn"><div class="linha"><h2 id="dn"></h2><button id="fechar">Fechar</button></div><div id="dc"></div></dialog><div id="dica"></div>
 <script src="dados.js"></script>
@@ -86,51 +86,62 @@ const D=window.DADOS||{casas:{}},vazio={dias:[],motivos:[],pessoas:[],falhas:[]}
 const semAc=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),br=d=>d.split('-').reverse().join('/'),nf=n=>n.toLocaleString('pt-BR'),pc=x=>x==null?'–':(100*x).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
 const MES='jan fev mar abr mai jun jul ago set out nov dez'.split(' ');
 const COL=[['n','Parlamentar'],['t','Dias'],['P','Presenças'],['J','Faltas justificadas','Justific.'],['F','Faltas sem justificativa','Sem just.'],['fal','Total de faltas','Faltas'],['pct','Presença']];
-let casa='camara',ord='fal',desc=true,lim=50,C=vazio,linhas=[];
+let ver='pessoas',casa='camara',ord='fal',desc=true,lim=50,C=vazio,linhas=[];
 const OP=[['fal1','Mais faltas'],['F1','Mais faltas sem justificativa'],['J1','Mais faltas justificadas'],['pct1','Maior presença'],['pct0','Menor presença'],['n0','Nome (A a Z)']];
 $('ordem').innerHTML=OP.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
 const conta=(s,a,b)=>{const r={P:0,J:0,F:0};for(let i=a;i<b;i++)if(s[i] in r)r[s[i]]++;r.fal=r.J+r.F;r.t=r.P+r.fal;r.pct=r.t?r.P/r.t:null;return r};
+const seg=p=>p.h||[[0,p.p]];
+// presença da pessoa só nos dias em que estava no partido f
+const so=(p,f)=>{if(!p.h)return p.p==f?p.s:'';return p.h.map(([i,x],k)=>{const t=p.s.slice(i,p.h[k+1]?.[0]);return x==f?t:'-'.repeat(t.length)}).join('').padStart(p.s.length,'-')};
 const faixa=()=>{const a=C.dias.findIndex(d=>d>=$('de').value),k=$('ate').value?C.dias.filter(d=>d<=$('ate').value).length:C.dias.length;return[a<0?C.dias.length:a,k]};
 const barra=r=>['P','J','F'].map(k=>r[k]?`<i class="${k}" style="flex:${r[k]}"></i>`:'').join('');
 const presets=()=>{const u=C.dias.at(-1);if(!u)return[];const p=C.dias[0],y=+u.slice(0,4),r=[['Tudo',p,u]];for(let a=y;a>=+p.slice(0,4);a--)r.push([String(a),a+'-01-01',a+'-12-31']);
  const t=new Date(u+'T12:00');t.setDate(t.getDate()-90);r.push(['Últimos 90 dias',`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`,u]);return r};
 const porMes=(ps,a,b)=>{const m=new Map;for(let i=a;i<b;i++){const k=C.dias[i].slice(0,7);if(!m.has(k))m.set(k,{P:0,J:0,F:0,d:0});const r=m.get(k);r.d++;for(const p of ps)if(p.s[i] in NOME)r[p.s[i]]++}return[...m]};
 function abrir(c){casa=c;C=D.casas[c]||vazio;lim=50;document.documentElement.dataset.casa=c;
- const op=(k,t)=>`<option value="">${t}</option>`+[...new Set(C.pessoas.map(p=>p[k]))].filter(Boolean).sort().map(x=>`<option>${E(x)}</option>`).join('');
+ const op=(k,t)=>`<option value="">${t}</option>`+[...new Set(C.pessoas.flatMap(p=>k=='p'?seg(p).map(x=>x[1]):p[k]))].filter(Boolean).sort().map(x=>`<option>${E(x)}</option>`).join('');
  const pa=$('partido').value,u=$('uf').value;$('partido').innerHTML=op('p','Todos');$('uf').innerHTML=op('u','Todos');$('partido').value=pa;$('uf').value=u;for(const i of['partido','uf'])if($(i).selectedIndex<0)$(i).value='';
  if(!$('de').value&&C.dias.length){const y=C.dias.at(-1).slice(0,4);$('de').value=y+'-01-01';$('ate').value=y+'-12-31'}
  $('aviso').innerHTML=!C.dias.length?'<p class="av">Ainda não há dados desta casa. Rode <b>python3 coletar.py</b> e abra o painel de novo.</p>':C.falhas.length?`<p class="av">Dados incompletos: ${C.falhas.length} consulta(s) falharam (${E(C.falhas.slice(0,8).join(', '))}${C.falhas.length>8?'…':''}). Rode a coleta de novo para completar.</p>`:'';
  $('fonte').textContent=C.dias.length?`Fonte: Dados Abertos ${c=='camara'?'da Câmara dos Deputados':'do Senado Federal'}. Registros de ${br(C.dias[0])} a ${br(C.dias.at(-1))}.`:'';desenhar()}
-function desenhar(){const[a,b]=faixa(),q=semAc($('busca').value.trim()),ult=C.dias.length-1,at=$('ativos')?.checked;
- linhas=C.pessoas.filter(p=>(!$('partido').value||p.p==$('partido').value)&&(!$('uf').value||p.u==$('uf').value)&&(!q||semAc(p.n).includes(q))&&(!at||p.s[ult]!='-')).map(p=>({p,n:p.n,...conta(p.s,a,b)})).filter(r=>r.t);
+function desenhar(){const[a,b]=faixa(),q=semAc($('busca').value.trim()),fp=$('partido').value,ult=C.dias.length-1,at=$('ativos')?.checked;
+ linhas=C.pessoas.filter(p=>(!$('uf').value||p.u==$('uf').value)&&(!q||semAc(p.n).includes(q))&&(!at||p.s[ult]!='-')).map(p=>({p,n:p.n,s:fp?so(p,fp):p.s})).map(r=>({...r,...conta(r.s,a,b)})).filter(r=>r.t);
+ const base=linhas,np=base.length;
+ if(ver!='pessoas'){const G={};for(const r of base)for(const g of ver=='uf'?[r.p.u]:fp?[fp]:new Set(seg(r.p).map(x=>x[1]))){const c=ver=='uf'||fp?r:conta(so(r.p,g),a,b);if(!c.t)continue;const o=G[g]??={n:g,g:1,q:0,P:0,J:0,F:0,fal:0,t:0};o.q++;for(const k of['P','J','F','fal','t'])o[k]+=c[k]}
+  linhas=Object.values(G).map(o=>({...o,pct:o.P/o.t}))}
  linhas.sort((x,y)=>{const v=ord=='n'?x.n.localeCompare(y.n,'pt'):x[ord]-y[ord];return(desc?-v:v)||x.n.localeCompare(y.n,'pt')});
- const T={P:0,J:0,F:0};for(const r of linhas)for(const k in T)T[k]+=r[k];const tt=T.P+T.J+T.F,quem=casa=='camara'?'deputados':'senadores',atual=D.geradoEm?` Atualizado em ${br(D.geradoEm)}.`:'';
+ const T={P:0,J:0,F:0};for(const r of base)for(const k in T)T[k]+=r[k];const tt=T.P+T.J+T.F,quem=casa=='camara'?'deputados':'senadores',atual=D.geradoEm?` Atualizado em ${br(D.geradoEm)}.`:'';
  $('abas').innerHTML=[['camara','Deputados federais'],['senado','Senadores']].map(([k,t])=>`<button data-c="${k}" aria-pressed="${k==casa}">${t}</button>`).join('');
- $('frase').textContent=tt?`${b-a} dias ${casa=='camara'?'com frequência registrada':'com votação nominal'} no período escolhido, ${nf(linhas.length)} ${quem} no filtro.${atual}`:'Nenhum registro para este filtro.';
+ $('frase').textContent=tt?`${b-a} dias ${casa=='camara'?'com frequência registrada':'com votação nominal'} no período escolhido, ${nf(np)} ${quem} no filtro.${atual}`:'Nenhum registro para este filtro.';
  $('num').innerHTML=[[pc(tt?T.P/tt:null),'de presença'],[nf(T.P),'presenças'],[nf(T.J),'faltas justificadas'],[nf(T.F),'faltas sem justificativa']].map(([n,t])=>`<div><b>${n}</b>${t}</div>`).join('');
  $('pre').innerHTML=presets().map(([t,x,y])=>`<button data-de="${x}" data-ate="${y}" aria-pressed="${x==$('de').value&&y==$('ate').value}">${t}</button>`).join('')+`<label><input type="checkbox" id="ativos" ${at?'checked':''}> Só quem consta no último dia registrado</label>`;
  $('leg').innerHTML=Object.entries(NOME).map(([k,t])=>`<span><i class="${k}"></i>${t}</span>`).join('');
- const M=porMes(linhas.map(r=>r.p),a,b),passo=Math.ceil(M.length/8);
+ const M=porMes(base,a,b),passo=Math.ceil(M.length/8);
  $('graf').innerHTML=M.map(([m,r])=>{const t=r.P+r.J+r.F||1,d=`${MES[+m.slice(5)-1]}/${m.slice(0,4)}, ${r.d} dias\nPresença: ${pc(r.P/t)}\nFaltas justificadas: ${pc(r.J/t)}\nFaltas sem justificativa: ${pc(r.F/t)}`;return`<div class="mes" tabindex="0" role="img" data-d="${d}" aria-label="${d}">${['F','J','P'].filter(k=>r[k]).map(k=>`<i class="${k}" style="flex:${r[k]}"></i>`).join('')}</div>`}).join('');
  $('eixo').innerHTML=M.map(([m],i)=>`<span>${i%passo?'':MES[+m.slice(5)-1]+'/'+m.slice(2,4)}</span>`).join('');
  $('ordem').value=ord+(desc?1:0);const nx=['partido','uf'].filter(i=>$(i).value).length;$('abrirf').textContent=($('fil').classList.contains('ab')?'Menos filtros':'Mais filtros')+(nx?` (${nx})`:'');
- $('cont').textContent=`${nf(linhas.length)} ${quem}`;
- $('cab').innerHTML=COL.map(([k,t])=>`<th class="${k=='n'?'':'n'}" aria-sort="${ord==k?(desc?'descending':'ascending'):'none'}"><button data-o="${k}">${t}${ord==k?(desc?' ↓':' ↑'):''}</button></th>`).join('')+'<th>Proporção</th>';
- $('lista').innerHTML=linhas.slice(0,lim).map((r,i)=>`<tr><td><button class="nome" data-i="${i}">${E(r.n)}</button><div class="peq">${E(r.p.p)} · ${E(r.p.u)}</div></td>${COL.slice(1).map(([k,t,c])=>`<td class="n" data-l="${c||t}">${k=='pct'?pc(r.pct):nf(r[k])}</td>`).join('')}<td class="b"><div class="bar">${barra(r)}</div></td></tr>`).join('');
+ const que=ver=='pessoas'?quem:ver=='uf'?'estados':'partidos';
+ $('ver').innerHTML=[['pessoas','Parlamentares'],['partido','Partidos'],['uf','Estados']].map(([k,t])=>`<button data-v="${k}" aria-pressed="${k==ver}">${t}</button>`).join('');
+ $('nota').textContent=ver=='pessoas'?'':'Ordene por menor presença para ver quem mais falta em proporção. Toque em uma linha para ver os parlamentares.';
+ $('cont').textContent=`${nf(linhas.length)} ${linhas.length==1?que.slice(0,que=='senadores'?-2:-1):que}`;
+ $('cab').innerHTML=COL.map(([k,t])=>`<th class="${k=='n'?'':'n'}" aria-sort="${ord==k?(desc?'descending':'ascending'):'none'}"><button data-o="${k}">${k=='n'&&ver!='pessoas'?(ver=='uf'?'Estado':'Partido'):k=='t'&&ver!='pessoas'?'Registros':t}${ord==k?(desc?' ↓':' ↑'):''}</button></th>`).join('')+'<th>Proporção</th>';
+ $('lista').innerHTML=linhas.slice(0,lim).map((r,i)=>`<tr><td><button class="nome" data-i="${i}">${E(r.n)}</button><div class="peq">${r.g?`${nf(r.q)} ${r.q==1?quem.slice(0,casa=='camara'?-1:-2):quem}`:E(fp||r.p.p)+' · '+E(r.p.u)}</div></td>${COL.slice(1).map(([k,t,c])=>`<td class="n" data-l="${c||t}">${k=='pct'?pc(r.pct):nf(r[k])}</td>`).join('')}<td class="b"><div class="bar">${barra(r)}</div></td></tr>`).join('');
  $('mais').hidden=linhas.length<=lim}
-function detalhe(r){const[a,b]=faixa(),p=r.p,f=[];let dias='';for(let i=a;i<b;i++){const s=p.s[i];if(!(s in NOME))continue;dias+=`<i class="${s}" title="${br(C.dias[i])}: ${NOME[s]}"></i>`;if(s!='P')f.push([C.dias[i],s,C.motivos[p.m[i]]||''])}
- $('dn').textContent=`${p.n} (${p.p}, ${p.u})`;
+function detalhe(r){if(r.g){$(ver).value=r.n;mudar('pessoas');$('ver').scrollIntoView();return}
+ const[a,b]=faixa(),p=r.p,f=[];let dias='';for(let i=a;i<b;i++){const s=r.s[i];if(!(s in NOME))continue;dias+=`<i class="${s}" title="${br(C.dias[i])}: ${NOME[s]}"></i>`;if(s!='P')f.push([C.dias[i],s,C.motivos[p.m[i]]||''])}
+ $('dn').textContent=`${p.n} (${$('partido').value||p.p}, ${p.u})`;
  $('dc').innerHTML=`<p>Compareceu <b>${r.P}</b> de <b>${r.t}</b> dias (${pc(r.pct)}). Faltou <b>${r.fal}</b>: ${r.J} com justificativa e ${r.F} sem.</p><div class="dias">${dias}</div><div class="leg">${$('leg').innerHTML}</div>`+(f.length?`<div class="scroll"><table><thead><tr><th>Data</th><th>Situação</th><th>Motivo registrado</th></tr></thead><tbody>${f.reverse().map(([d,s,m])=>`<tr><td>${br(d)}</td><td><i class="k ${s}"></i>${NOME[s]}</td><td>${E(m)||'–'}</td></tr>`).join('')}</tbody></table></div>`:'<p>Nenhuma falta no período.</p>');$('det').showModal()}
+const mudar=v=>{ver=v;ord=v=='pessoas'?'fal':'pct';desc=v=='pessoas';if(v!='pessoas')$(v).value='';lim=50;desenhar()};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(e.target==$('det'))$('det').close();const l=e.target.closest('#lista tr');if(l&&innerWidth<=700)detalhe(linhas[l.sectionRowIndex]);return}const d=b.dataset;
- if(d.c)abrir(d.c);else if(d.de){$('de').value=d.de;$('ate').value=d.ate;lim=50;desenhar()}else if(d.o){desc=ord==d.o?!desc:d.o!='n';ord=d.o;desenhar()}else if(d.i)detalhe(linhas[+d.i]);else if(b.id=='mais'){lim+=100;desenhar()}else if(b.id=='abrirf'){b.setAttribute('aria-expanded',$('fil').classList.toggle('ab'));desenhar()}else if(b.id=='fechar')$('det').close();
- else if(b.id=='copiar'){const t=[['Parlamentar','Partido','UF',...COL.slice(1).map(c=>c[1])],...linhas.map(r=>[r.n,r.p.p,r.p.u,r.t,r.P,r.J,r.F,r.fal,pc(r.pct)])].map(l=>l.join('\t')).join('\n');const ok=m=>{b.textContent=m;setTimeout(()=>b.textContent='Copiar para planilha',2500)};
+ if(d.c)abrir(d.c);else if(d.v)mudar(d.v);else if(d.de){$('de').value=d.de;$('ate').value=d.ate;lim=50;desenhar()}else if(d.o){desc=ord==d.o?!desc:d.o!='n';ord=d.o;desenhar()}else if(d.i)detalhe(linhas[+d.i]);else if(b.id=='mais'){lim+=100;desenhar()}else if(b.id=='abrirf'){b.setAttribute('aria-expanded',$('fil').classList.toggle('ab'));desenhar()}else if(b.id=='fechar')$('det').close();
+ else if(b.id=='copiar'){const g=ver!='pessoas',t=[[...(g?[ver=='uf'?'UF':'Partido','Parlamentares']:['Parlamentar','Partido','UF']),...COL.slice(1).map(c=>c[1])],...linhas.map(r=>[...(g?[r.n,r.q]:[r.n,$('partido').value||r.p.p,r.p.u]),r.t,r.P,r.J,r.F,r.fal,pc(r.pct)])].map(l=>l.join('\t')).join('\n');const ok=m=>{b.textContent=m;setTimeout(()=>b.textContent='Copiar para planilha',2500)};
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>ok('Copiado, cole na planilha'),()=>ok('O navegador não deixou copiar'))}});
 for(const i of['de','ate','partido','uf','busca'])$(i).addEventListener('input',()=>{lim=50;desenhar()});
 $('ordem').addEventListener('input',e=>{ord=e.target.value.slice(0,-1);desc=e.target.value.endsWith('1');lim=50;desenhar()});
 $('pre').addEventListener('change',()=>{lim=50;desenhar()});
 const dica=e=>{const m=e.target.closest?.('.mes'),t=$('dica');if(!m){t.style.display='none';return}t.textContent=m.dataset.d;t.style.display='block';const r=m.getBoundingClientRect();t.style.left=Math.max(8,Math.min(r.left,innerWidth-t.offsetWidth-8))+'px';t.style.top=Math.max(8,r.top-t.offsetHeight-6)+'px'};
 document.addEventListener('pointerover',dica);document.addEventListener('focusin',dica);
-addEventListener('claude:export',e=>e.detail.setRows('#lista',linhas.map(r=>({Parlamentar:r.n,Partido:r.p.p,UF:r.p.u,...Object.fromEntries(COL.slice(1).map(([k,t])=>[t,k=='pct'?pc(r.pct):r[k]]))}))));
+addEventListener('claude:export',e=>e.detail.setRows('#lista',linhas.map(r=>({...(r.g?{Grupo:r.n,Parlamentares:r.q}:{Parlamentar:r.n,Partido:$('partido').value||r.p.p,UF:r.p.u}),...Object.fromEntries(COL.slice(1).map(([k,t])=>[t,k=='pct'?pc(r.pct):r[k]]))}))));
 abrir('camara')}
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(e.id)was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script></body></html>

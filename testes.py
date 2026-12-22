@@ -56,6 +56,17 @@ class Testes(unittest.TestCase):
             d = json.loads(c.SAIDA.read_text()[13:-2])["casas"]["camara"]["pessoas"]
             self.assertEqual([(p["n"], p["s"]) for p in d], [("Outro", "PP"), ("Zé", "PP")])
 
+    def test_troca_de_partido(self):
+        with tempfile.TemporaryDirectory() as t:
+            c.SAIDA = Path(t) / "dados.js"
+            con = sqlite3.connect(":memory:")
+            con.executescript(c.ESQUEMA)
+            for dia, sigla in [("2025-03-11", "PA"), ("2025-03-12", "PB"), ("2025-03-13", "PB")]:
+                con.execute("INSERT INTO presenca VALUES ('camara',?,'ana|SP','Ana',?,'SP','P','','57:1')", (dia, sigla))
+            c.gerar(con)
+            p = json.loads(c.SAIDA.read_text()[13:-2])["casas"]["camara"]["pessoas"][0]
+            self.assertEqual((p["p"], p["h"]), ("PB", [[0, "PA"], [1, "PB"]]))
+
     def test_coleta_falha_e_repete(self):
         with tempfile.TemporaryDirectory() as t:
             c.SAIDA = Path(t) / "dados.js"

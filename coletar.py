@@ -223,13 +223,17 @@ def gerar(con):
         for data, chave, nome, sigla, uf, sit, motivo in con.execute(
                 "SELECT data,chave,nome,partido,uf,situacao,motivo FROM presenca "
                 "WHERE casa=? ORDER BY data", (casa,)):
-            p = pessoas.setdefault(pessoa(chave), {"s": ["-"] * len(dias), "m": {}})
+            p = pessoas.setdefault(pessoa(chave), {"s": ["-"] * len(dias), "m": {}, "h": []})
             p.update(n=nome, p=sigla or "Sem partido", u=uf)  # vale o registro mais recente
             p["s"][pos[data]] = sit
+            if not p["h"] or p["h"][-1][1] != p["p"]:
+                p["h"].append([pos[data], p["p"]])  # a partir deste dia, neste partido
             if motivo:
                 p["m"][pos[data]] = motivos.setdefault(motivo, len(motivos))
         for p in pessoas.values():
             p["s"] = "".join(p["s"])
+            if len(p["h"]) == 1:
+                del p["h"]  # nunca trocou de partido
         casas[casa] = {
             "dias": dias, "motivos": list(motivos),
             "pessoas": sorted(pessoas.values(), key=lambda p: normal(p["n"])),
