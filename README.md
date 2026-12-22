@@ -15,6 +15,13 @@ Período maior: `python3 coletar.py --desde 2019-02-01`. Testes: `python3 testes
 
 Limites: comissões, deputados estaduais, distritais e vereadores não entram. Deputados que mudam de nome parlamentar são unidos pelo número da carteira.
 
-## Site automático
+## Site
 
-`.github/workflows/atualizar.yml` coleta os dados de terça a sábado, às 5h17 de Brasília, e publica a pasta `painel` no GitHub Pages. Em *Settings > Pages*, a fonte precisa ser **GitHub Actions**. Se a coleta falhar ou algum dia sumir, o site anterior continua no ar.
+`.github/workflows/atualizar.yml` publica a pasta `painel` no GitHub Pages a cada envio para a `main`. Em *Settings > Pages*, a fonte precisa ser **GitHub Actions**.
+
+A coleta não roda no GitHub, porque o site da Câmara não responde aos servidores dele. Para atualizar o site, em outro computador:
+
+1. `cp painel/dados.js /tmp/anterior.js`
+2. `python3 coletar.py`
+3. `python3 conferir.py /tmp/anterior.js painel/dados.js` (acusa dias que sumiram ou consultas que falharam)
+4. Envie `painel/dados.js` para a `main`.

@@ -1,21 +1,21 @@
-name: Atualizar painel
+# Só publica o site. A coleta não roda aqui: o site da Câmara não responde
+# aos servidores do GitHub. Quem coleta envia painel/dados.js para a main.
+name: Publicar painel
 on:
-  schedule:
-    - cron: "17 8 * * 2-6" # 5h17 em Brasília, terça a sábado
   workflow_dispatch:
   push:
     branches: [main]
-    paths-ignore: ["painel/dados.js", "README.md"]
+    paths-ignore: ["README.md"]
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 concurrency:
   group: painel
 jobs:
-  atualizar:
+  publicar:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.site.outputs.page_url }}
@@ -25,29 +25,6 @@ jobs:
         with:
           python-version: "3.12"
       - run: python testes.py
-      - uses: actions/cache/restore@v4
-        with:
-          path: presenca.db
-          key: banco-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: banco-
-      - name: Coletar (até 3 tentativas)
-        run: |
-          cp painel/dados.js /tmp/anterior.js
-          for n in 1 2 3; do python -u coletar.py && exit 0; sleep 30; done
-          exit 1
-      - uses: actions/cache/save@v4
-        if: always()
-        with:
-          path: presenca.db
-          key: banco-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Conferir se nenhum dia sumiu
-        run: python conferir.py /tmp/anterior.js painel/dados.js
-      - name: Guardar os dados
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add painel/dados.js
-          git diff --cached --quiet || { git commit -m "Atualiza dados de presença" && git pull --rebase -X theirs && git push; }
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
